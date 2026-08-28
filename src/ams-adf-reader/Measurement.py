@@ -10,6 +10,7 @@ class MeasurementType(Flag):
   CYLINDIRICAL_YSCAN       = auto()
   CYLINDIRICAL_AZIMUTHSCAN = auto()
   CYLINDIRICAL             = CYLINDIRICAL_YSCAN | CYLINDIRICAL_AZIMUTHSCAN
+  CUT_AZIMUTHSCAN          = auto()
   CUSTOM                   = auto()
 
 class Measurement:
@@ -30,15 +31,15 @@ class Measurement:
         self.hdf      = h5py.File(filename, 'r')
 
         datetimestr = self.hdf['Radiation Pattern']['ATTRIBUTES']['History'].attrs['Measurement Start'].strip()
-        self.start  = datetime.datetime.strptime(datetimestr, "%a %b %d %H:%M:%S %Y")
+        self.start  = datetime.datetime.strptime(datetimestr, "%a %b %d %H:%M:%S %Y").replace(tzinfo=datetime.timezone.utc)
 
         datetimestr = self.hdf['Radiation Pattern']['ATTRIBUTES']['History'].attrs['Measurement Finished'].strip()
-        self.finish = datetime.datetime.strptime(datetimestr, "%a %b %d %H:%M:%S %Y")
+        self.finish = datetime.datetime.strptime(datetimestr, "%a %b %d %H:%M:%S %Y").replace(tzinfo=datetime.timezone.utc)
 
         self.duration = (self.finish - self.start).total_seconds()
 
         self.axes = tuple(self.hdf['Radiation Pattern']['Radiation Pattern'].attrs['DIMENSION_LABELS'])
-        self.axesValues = tuple()
+        self.axesValues = ()
         for item in self.axes:
           self.axesValues += (self.hdf['Radiation Pattern'][item][:],)
         
@@ -59,6 +60,10 @@ class Measurement:
         elif self.axes[0] == "Pol" and self.axes[1] == "y" and self.axes[2] == "Azimuth" and self.axes[3] == "Frequency":
           self.type = MeasurementType.CYLINDIRICAL_AZIMUTHSCAN
           self.stepSize = self.hdf['Radiation Pattern']['y'].attrs["Size"]
+          self.scanSize = self.hdf['Radiation Pattern']['Azimuth'].attrs["Size"]
+          self.freqSize = self.hdf['Radiation Pattern']['Frequency'].attrs["Size"]
+        elif self.axes[0] == "Pol" and self.axes[1] == "Azimuth" and self.axes[2] == "Frequency":
+          self.type = MeasurementType.CUT_AZIMUTHSCAN
           self.scanSize = self.hdf['Radiation Pattern']['Azimuth'].attrs["Size"]
           self.freqSize = self.hdf['Radiation Pattern']['Frequency'].attrs["Size"]
         else:
@@ -100,10 +105,10 @@ class Measurement:
     pathlib.Path(expoPath).mkdir(parents=True, exist_ok=True)
     
     if self.type in MeasurementType.PLANAR:    
-      probeDist = 1.0 if "probeDist" not in kwargs.keys() else kwargs["probeDist"]
-      mre       = 1.0 if "mre" not in kwargs.keys() else kwargs["mre"]
-      autWidth  = 1.0 if "autWidth" not in kwargs.keys() else kwargs["autWidth"]
-      autHeight = 1.0 if "autHeight" not in kwargs.keys() else kwargs["autHeight"]
+      probeDist = kwargs.get("probeDist", 1.0)
+      mre       = kwargs.get("mre", 1.0)
+      autWidth  = kwargs.get("autWidth", 1.0)
+      autHeight = kwargs.get("autHeight", 1.0)
 
       if type(probeDist) != float:
         raise TypeError("%s must be float"%probeDist)
@@ -123,31 +128,28 @@ class Measurement:
         else: # default MeasurementType.PLANAR_YSCAN
           file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[1][0], self.axesValues[1][-1], (self.axesValues[1][1]-self.axesValues[1][0]), self.stepSize))
           file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[2][0], self.axesValues[2][-1], (self.axesValues[2][1]-self.axesValues[2][0]), self.scanSize))
-        for i in range(len(self.axesValues[3])-1):
-          file.write("%.6f, "%(self.axesValues[3][i]/1E9))
+        file.writelines("%.6f, "%(self.axesValues[3][i]/1E9) for i in range(len(self.axesValues[3])-1))
         file.write("%.6f\n"%(self.axesValues[3][-1]/1E9))
-        for i in range(len(self.axesValues[3])-1):
-          file.write("NF_%.0f.txt\n"%(self.axesValues[3][i]/1E3))
+        file.writelines("NF_%.0f.txt\n"%(self.axesValues[3][i]/1E3) for i in range(len(self.axesValues[3])-1))
         file.write("NF_%.0f.txt"%(self.axesValues[3][-1]/1E3))
         
       for i in range(len(self.axesValues[3])):
         with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[3][i]/1E3)), '+w', encoding='utf-8') as file:
-          file.write("# pol\t\tstep\t\tscan\t\treal\t\timag\n"%(self.axesValues[3][i]/1E3))
+          file.write("# pol\t\tstep\t\tscan\t\treal\t\timag\n")
           for k in range(len(self.axesValues[0])):
             if self.type == MeasurementType.PLANAR_XSCAN:
               for m in range(len(self.axesValues[2])):
-                for l in range(len(self.axesValues[1])):
-                  file.write("%.3f\t\t%+.3f\t\t%+.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.axesValues[2][m], self.axesValues[1][l], self.data[k][l][m][i][0], self.data[k][l][m][i][1]))
+                file.writelines("%.3f\t\t%+.3f\t\t%+.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.axesValues[2][m], self.axesValues[1][l], self.data[k][l][m][i][0], self.data[k][l][m][i][1]) for l in range(len(self.axesValues[1])))
             else: # default MeasurementType.PLANAR_YSCAN
               for l in range(len(self.axesValues[1])):
                 for m in range(len(self.axesValues[2])):
                   file.write("%.3f\t\t%+.3f\t\t%+.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.axesValues[1][l], self.axesValues[2][m], self.data[k][l][m][i][0], self.data[k][l][m][i][1]))
     
     elif self.type in MeasurementType.CYLINDIRICAL:    
-      probeDist = 1.0 if "probeDist" not in kwargs.keys() else kwargs["probeDist"]
-      mre       = 1.0 if "mre" not in kwargs.keys() else kwargs["mre"]
-      autWidth  = 1.0 if "autWidth" not in kwargs.keys() else kwargs["autWidth"]
-      autHeight = 1.0 if "autHeight" not in kwargs.keys() else kwargs["autHeight"]
+      probeDist = kwargs.get("probeDist", 1.0)
+      mre       = kwargs.get("mre", 1.0)
+      autWidth  = kwargs.get("autWidth", 1.0)
+      autHeight = kwargs.get("autHeight", 1.0)
 
       if type(probeDist) != float:
         raise TypeError("%s must be float"%probeDist)
@@ -176,7 +178,7 @@ class Measurement:
         
       for i in range(len(self.axesValues[3])):
         with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[3][i]/1E3)), '+w', encoding='utf-8') as file:
-          file.write("# pol\t\tstep\t\tscan\t\treal\t\timag\n"%(self.axesValues[3][i]/1E3))
+          file.write("# pol\t\tstep\t\tscan\t\treal\t\timag\n")
           for k in range(len(self.axesValues[0])):
             if self.type == MeasurementType.CYLINDIRICAL_AZIMUTHSCAN:
               for m in range(len(self.axesValues[2])):
@@ -186,26 +188,63 @@ class Measurement:
               for l in range(len(self.axesValues[1])):
                 for m in range(len(self.axesValues[2])):
                   file.write("%.3f\t\t%+.3f\t\t%+.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.axesValues[1][l], self.axesValues[2][m], self.data[k][l][m][i][0], self.data[k][l][m][i][1]))
+                  
+    elif self.type in MeasurementType.CUT_AZIMUTHSCAN:
+      probeDist = kwargs.get("probeDist", 1.0)
+      mre       = kwargs.get("mre", 1.0)
+      autWidth  = kwargs.get("autWidth", 1.0)
+      autHeight = kwargs.get("autHeight", 1.0)
+
+      if type(probeDist) != float:
+        raise TypeError("%s must be float"%probeDist)
+      if type(mre) != float:
+        raise TypeError("%s must be float"%mre)
+      if type(autWidth) != float:
+        raise TypeError("%s must be float"%autWidth)
+      if type(autHeight) != float:
+        raise TypeError("%s must be float"%autHeight)
+      
+      with open(os.path.join(self.folder, "NFScan.prm"), '+w', encoding='utf-8') as file:
+        file.write("CUT_Azimuth\n")
+        file.write("%.3f, %.3f, %.3f, %.3f\n"%(probeDist, mre, autWidth, autHeight))
+        file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[1][0], self.axesValues[1][-1], (self.axesValues[1][1]-self.axesValues[1][0]), self.scanSize))
+        for i in range(len(self.axesValues[2])-1):
+          file.write("%.6f, "%(self.axesValues[2][i]/1E9))
+        file.write("%.6f\n"%(self.axesValues[2][-1]/1E9))
+        for i in range(len(self.axesValues[2])-1):
+          file.write("NF_%.0f.txt\n"%(self.axesValues[2][i]/1E3))
+        file.write("NF_%.0f.txt"%(self.axesValues[2][-1]/1E3))
+        
+      # Create data files
+      for i in range(len(self.axesValues[2])):
+        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[2][i]/1E3)), '+w', encoding='utf-8') as file:
+          file.write("# pol\t\tscan\t\treal\t\timag\n")
+          for k in range(len(self.axesValues[0])):
+            for l in range(len(self.axesValues[1])):
+              file.write("%.3f\t\t%+.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.axesValues[1][l], self.data[k][l][i][0], self.data[k][l][i][1]))
+    
 
     else:
-      raise ValueError('Export to NSI for this type of measurement is nor supported.')
+      raise ValueError('Export to NSI for this type of measurement is not supported.')
 
   def importToNSI(self):
     r""" Import measurement to NSI2000
     """
     self._exportForNSI()
-    with open("C:\\NSI2000\\Script\\ImportNFDataTemplateV2.bas", 'r') as file:
-      fileText = file.read()
-      fileText = fileText.replace("<sParamFileName>", str(os.path.join(self.folder, "NFScan.prm")))
+    
+    if self.type == MeasurementType.PLANAR or self.type == MeasurementType.CYLINDIRICAL:
+      with open("C:\\NSI2000\\Script\\ImportNFDataTemplateV2.bas", 'r') as file:
+        fileText = file.read()
+        fileText = fileText.replace("<sParamFileName>", str(os.path.join(self.folder, "NFScan.prm")))
 
-    scriptFile = os.path.join(self.folder, str(os.path.join(self.folder, "NFScan.bas")))
-    with open(scriptFile, 'w') as file:
-      file.write(fileText)
-    shutil.copy(scriptFile, "C:\\NSI2000\\Script\\ImportNFDataCurrent.bas",)
+      scriptFile = os.path.join(self.folder, str(os.path.join(self.folder, "NFScan.bas")))
+      with open(scriptFile, 'w') as file:
+        file.write(fileText)
+      shutil.copy(scriptFile, "C:\\NSI2000\\Script\\ImportNFDataCurrent.bas",)
 
 
-    measurement = pynsi.Measurement(r'C:\NSI2000\Data\pla11.nsi')
-    script      = pynsi.Script(measurement)
-    script.RunScriptFile("C:\\NSI2000\\Script\\ImportNFDataCurrent.bas")
+      measurement = pynsi.Measurement(r'C:\NSI2000\Data\pla11.nsi')
+      script      = pynsi.Script(measurement)
+      script.RunScriptFile("C:\\NSI2000\\Script\\ImportNFDataCurrent.bas")
 
 
