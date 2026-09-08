@@ -11,6 +11,7 @@ class MeasurementType(Flag):
   CYLINDIRICAL_AZIMUTHSCAN = auto()
   CYLINDIRICAL             = CYLINDIRICAL_YSCAN | CYLINDIRICAL_AZIMUTHSCAN
   CUT_AZIMUTHSCAN          = auto()
+  CUT_YSCAN                = auto()
   CUSTOM                   = auto()
 
 class Measurement:
