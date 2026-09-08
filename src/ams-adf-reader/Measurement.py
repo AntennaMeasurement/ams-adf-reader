@@ -66,6 +66,10 @@ class Measurement:
           self.type = MeasurementType.CUT_AZIMUTHSCAN
           self.scanSize = self.hdf['Radiation Pattern']['Azimuth'].attrs["Size"]
           self.freqSize = self.hdf['Radiation Pattern']['Frequency'].attrs["Size"]
+        elif self.axes[0] == "Pol" and self.axes[1] == "y" and self.axes[2] == "Frequency":
+          self.type = MeasurementType.CUT_YSCAN
+          self.scanSize = self.hdf['Radiation Pattern']['y'].attrs["Size"]
+          self.freqSize = self.hdf['Radiation Pattern']['Frequency'].attrs["Size"]
         else:
           self.type = MeasurementType.CUSTOM
         
@@ -206,6 +210,41 @@ class Measurement:
       
       with open(os.path.join(self.folder, "NFScan.prm"), '+w', encoding='utf-8') as file:
         file.write("CUT_Azimuth\n")
+        file.write("%.3f, %.3f, %.3f, %.3f\n"%(probeDist, mre, autWidth, autHeight))
+        file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[1][0], self.axesValues[1][-1], (self.axesValues[1][1]-self.axesValues[1][0]), self.scanSize))
+        for i in range(len(self.axesValues[2])-1):
+          file.write("%.6f, "%(self.axesValues[2][i]/1E9))
+        file.write("%.6f\n"%(self.axesValues[2][-1]/1E9))
+        for i in range(len(self.axesValues[2])-1):
+          file.write("NF_%.0f.txt\n"%(self.axesValues[2][i]/1E3))
+        file.write("NF_%.0f.txt"%(self.axesValues[2][-1]/1E3))
+        
+      # Create data files
+      for i in range(len(self.axesValues[2])):
+        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[2][i]/1E3)), '+w', encoding='utf-8') as file:
+          file.write("# pol\t\tscan\t\treal\t\timag\n")
+          for k in range(len(self.axesValues[0])):
+            for l in range(len(self.axesValues[1])):
+              file.write("%.3f\t\t%+.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.axesValues[1][l], self.data[k][l][i][0], self.data[k][l][i][1]))
+    
+                  
+    elif self.type in MeasurementType.CUT_YSCAN:
+      probeDist = kwargs.get("probeDist", 1.0)
+      mre       = kwargs.get("mre", 1.0)
+      autWidth  = kwargs.get("autWidth", 1.0)
+      autHeight = kwargs.get("autHeight", 1.0)
+
+      if type(probeDist) != float:
+        raise TypeError("%s must be float"%probeDist)
+      if type(mre) != float:
+        raise TypeError("%s must be float"%mre)
+      if type(autWidth) != float:
+        raise TypeError("%s must be float"%autWidth)
+      if type(autHeight) != float:
+        raise TypeError("%s must be float"%autHeight)
+      
+      with open(os.path.join(self.folder, "NFScan.prm"), '+w', encoding='utf-8') as file:
+        file.write("CUT_y\n")
         file.write("%.3f, %.3f, %.3f, %.3f\n"%(probeDist, mre, autWidth, autHeight))
         file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[1][0], self.axesValues[1][-1], (self.axesValues[1][1]-self.axesValues[1][0]), self.scanSize))
         for i in range(len(self.axesValues[2])-1):
