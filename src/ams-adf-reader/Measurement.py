@@ -7,6 +7,9 @@ class MeasurementType(Flag):
   PLANAR_XSCAN             = auto()
   PLANAR_YSCAN             = auto()
   PLANAR_YSCAN_FAKESTEP    = auto()
+  # NOTE: Flag members are bit masks, so a single member like PLANAR_YSCAN is not equal
+  # to the combined group PLANAR. Use membership tests such as
+  # `self.type in MeasurementType.PLANAR` or `bool(self.type & MeasurementType.PLANAR)`.
   PLANAR                   = PLANAR_XSCAN | PLANAR_YSCAN | PLANAR_YSCAN_FAKESTEP
   CYLINDIRICAL_YSCAN       = auto()
   CYLINDIRICAL_AZIMUTHSCAN = auto()
@@ -278,7 +281,7 @@ class Measurement:
     """
     self._exportForNSI()
     
-    if self.type == MeasurementType.PLANAR or self.type == MeasurementType.CYLINDIRICAL:
+    if self.type in MeasurementType.PLANAR or self.type in MeasurementType.CYLINDIRICAL:
       with open("C:\\NSI2000\\Script\\ImportNFDataTemplateV2.bas", 'r') as file:
         fileText = file.read()
         fileText = fileText.replace("<sParamFileName>", str(os.path.join(self.folder, "NFScan.prm")))
