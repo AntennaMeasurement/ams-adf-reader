@@ -10,13 +10,15 @@ class MeasurementType(Flag):
   # NOTE: Flag members are bit masks, so a single member like PLANAR_YSCAN is not equal
   # to the combined group PLANAR. Use membership tests such as
   # `self.type in MeasurementType.PLANAR` or `bool(self.type & MeasurementType.PLANAR)`.
-  PLANAR                   = PLANAR_XSCAN | PLANAR_YSCAN | PLANAR_YSCAN_FAKESTEP
-  CYLINDIRICAL_YSCAN       = auto()
-  CYLINDIRICAL_AZIMUTHSCAN = auto()
-  CYLINDIRICAL             = CYLINDIRICAL_YSCAN | CYLINDIRICAL_AZIMUTHSCAN
-  CUT_AZIMUTHSCAN          = auto()
-  CUT_YSCAN                = auto()
-  CUSTOM                   = auto()
+  PLANAR                    = PLANAR_XSCAN | PLANAR_YSCAN | PLANAR_YSCAN_FAKESTEP
+  CYLINDIRICAL_YSCAN        = auto()
+  CYLINDIRICAL_AZIMUTHSCAN  = auto()
+  CYLINDIRICAL              = CYLINDIRICAL_YSCAN | CYLINDIRICAL_AZIMUTHSCAN
+  CUT_AZIMUTHSCAN           = auto()
+  CUT_AZIMUTHSCAN_SINGLEPOL = auto()
+  CUT_YSCAN                 = auto()
+  CUT_AZIMUTHSCAN_FAKESTEP  = auto()
+  CUSTOM                    = auto()
 
 class Measurement:
 
@@ -76,9 +78,18 @@ class Measurement:
           self.type = MeasurementType.CUT_AZIMUTHSCAN
           self.scanSize = self.hdf['Radiation Pattern']['Azimuth'].attrs["Size"]
           self.freqSize = self.hdf['Radiation Pattern']['Frequency'].attrs["Size"]
+        elif self.axes[0] == "Azimuth" and self.axes[1] == "Frequency":
+          self.type = MeasurementType.CUT_AZIMUTHSCAN_SINGLEPOL
+          self.scanSize = self.hdf['Radiation Pattern']['Azimuth'].attrs["Size"]
+          self.freqSize = self.hdf['Radiation Pattern']['Frequency'].attrs["Size"]
         elif self.axes[0] == "Pol" and self.axes[1] == "y" and self.axes[2] == "Frequency":
           self.type = MeasurementType.CUT_YSCAN
           self.scanSize = self.hdf['Radiation Pattern']['y'].attrs["Size"]
+          self.freqSize = self.hdf['Radiation Pattern']['Frequency'].attrs["Size"]
+        elif self.axes[0] == "Pol" and self.axes[1] == "z" and self.axes[2] == "Azimuth" and self.axes[3] == "Frequency":
+          self.type = MeasurementType.CUT_AZIMUTHSCAN_FAKESTEP
+          self.stepSize = self.hdf['Radiation Pattern']['z'].attrs["Size"]
+          self.scanSize = self.hdf['Radiation Pattern']['Azimuth'].attrs["Size"]
           self.freqSize = self.hdf['Radiation Pattern']['Frequency'].attrs["Size"]
         else:
           self.type = MeasurementType.CUSTOM
@@ -238,6 +249,31 @@ class Measurement:
               file.write("%.3f\t\t%+.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.axesValues[1][l], self.data[k][l][i][0], self.data[k][l][i][1]))
     
                   
+    elif self.type in MeasurementType.CUT_AZIMUTHSCAN_SINGLEPOL:
+      probeDist = kwargs.get("probeDist", 1.0)
+      mre       = kwargs.get("mre", 1.0)
+      autWidth  = kwargs.get("autWidth", 1.0)
+      autHeight = kwargs.get("autHeight", 1.0)
+
+      if type(probeDist) != float:
+        raise TypeError("%s must be float"%probeDist)
+      if type(mre) != float:
+        raise TypeError("%s must be float"%mre)
+      if type(autWidth) != float:
+        raise TypeError("%s must be float"%autWidth)
+      if type(autHeight) != float:
+        raise TypeError("%s must be float"%autHeight)
+      
+
+        
+      # Create data files
+      for i in range(len(self.axesValues[1])):
+        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[1][i]/1E3)), '+w', encoding='utf-8') as file:
+          file.write("# pol\t\tscan\t\treal\t\timag\n")
+          for k in range(len(self.axesValues[0])):
+            file.write("%.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.data[k][i][0], self.data[k][i][1]))
+    
+                  
     elif self.type in MeasurementType.CUT_YSCAN:
       probeDist = kwargs.get("probeDist", 1.0)
       mre       = kwargs.get("mre", 1.0)
@@ -267,12 +303,51 @@ class Measurement:
       # Create data files
       for i in range(len(self.axesValues[2])):
         with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[2][i]/1E3)), '+w', encoding='utf-8') as file:
-          file.write("# pol\t\tscan\t\treal\t\timag\n")
+          file.write("# scan\t\treal\t\timag\n")
           for k in range(len(self.axesValues[0])):
             for l in range(len(self.axesValues[1])):
               file.write("%.3f\t\t%+.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.axesValues[1][l], self.data[k][l][i][0], self.data[k][l][i][1]))
     
+    
+    elif self.type in MeasurementType.CUT_AZIMUTHSCAN_FAKESTEP:    
+      probeDist = kwargs.get("probeDist", 1.0)
+      mre       = kwargs.get("mre", 1.0)
+      autWidth  = kwargs.get("autWidth", 1.0)
+      autHeight = kwargs.get("autHeight", 1.0)
 
+      if type(probeDist) != float:
+        raise TypeError("%s must be float"%probeDist)
+      if type(mre) != float:
+        raise TypeError("%s must be float"%mre)
+      if type(autWidth) != float:
+        raise TypeError("%s must be float"%autWidth)
+      if type(autHeight) != float:
+        raise TypeError("%s must be float"%autHeight)
+      
+      with open(os.path.join(self.folder, "NFScan.prm"), '+w', encoding='utf-8') as file:
+        file.write("CNF\n")
+        file.write("%.3f, %.3f, %.3f, %.3f\n"%(probeDist, mre, autWidth, autHeight))
+        if self.type == MeasurementType.CYLINDIRICAL_AZIMUTHSCAN:
+          file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[2][0], self.axesValues[2][-1], (self.axesValues[2][1]-self.axesValues[2][0]), self.scanSize))
+          file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[1][0], self.axesValues[1][-1], (self.axesValues[1][1]-self.axesValues[1][0]), self.stepSize))
+        else: # default MeasurementType.CYLINDIRICAL_YSCAN
+          file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[1][0], self.axesValues[1][-1], (self.axesValues[1][1]-self.axesValues[1][0]), self.stepSize))
+          file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[2][0], self.axesValues[2][-1], (self.axesValues[2][1]-self.axesValues[2][0]), self.scanSize))
+        for i in range(len(self.axesValues[3])-1):
+          file.write("%.6f, "%(self.axesValues[3][i]/1E9))
+        file.write("%.6f\n"%(self.axesValues[3][-1]/1E9))
+        for i in range(len(self.axesValues[3])-1):
+          file.write("NF_%.0f.txt\n"%(self.axesValues[3][i]/1E3))
+        file.write("NF_%.0f.txt"%(self.axesValues[3][-1]/1E3))
+        
+      for i in range(len(self.axesValues[3])):
+        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[3][i]/1E3)), '+w', encoding='utf-8') as file:
+          file.write("# pol\t\tstep\t\tscan\t\treal\t\timag\n")
+          for k in range(len(self.axesValues[0])):
+            for l in range(len(self.axesValues[1])):
+              for m in range(len(self.axesValues[2])):
+                file.write("%.3f\t\t%+.3f\t\t%+.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.axesValues[1][l], self.axesValues[2][m], self.data[k][l][m][i][0], self.data[k][l][m][i][1]))
+                  
     else:
       raise ValueError('Export to NSI for this type of measurement is not supported.')
 
