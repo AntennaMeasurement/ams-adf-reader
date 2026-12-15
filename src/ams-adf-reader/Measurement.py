@@ -96,8 +96,8 @@ class Measurement:
         
         self.data = self.hdf['Radiation Pattern']['Radiation Pattern'][:].tolist()
 
-        self.axesPositionsInitial = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Init'].attrs['Positions']
-        self.axesPositionsEnd     = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Measurement'].attrs['Positions']
+        # self.axesPositionsInitial = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Init'].attrs['Positions']
+        # self.axesPositionsEnd     = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Measurement'].attrs['Positions']
 
       else:
         raise ValueError("Filename must be valid .adf type")
