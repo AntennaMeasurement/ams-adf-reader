@@ -1,38 +1,20 @@
-import sys, pathlib
+import pathlib
+import sys
 
-# setting path
-sys.path.append('./src/')
-amsadfreader    = __import__("ams-adf-reader")
-Measurement     = amsadfreader.Measurement
-MeasurementType = amsadfreader.MeasurementType
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1] / "src"))
+amsadfreader = __import__("ams-adf-reader")
+Measurement = amsadfreader.Measurement
 
-print("")
-measurementFile = pathlib.Path.joinpath(pathlib.Path(__file__).parent.resolve(), "NFScan.adf")
 
-measurement = Measurement(measurementFile)
+def test_measurement_loads_included_adf():
+  measurement_file = pathlib.Path(__file__).parent / "NFScan.adf"
+  measurement = Measurement(measurement_file)
 
-assert(print("Measurement start    :", measurement.start))    == None
-assert(print("Measurement finish   :", measurement.finish))   == None
-assert(print("Measurement duration :", measurement.duration)) == None
-
-print("")
-assert(print("Measurement axes           :", ', '.join(measurement.axes))) == None
-assert(print("Measurement type           :", measurement.type))            == None
-assert(print("Measurement step size      :", measurement.stepSize))        == None
-assert(print("Measurement scan size      :", measurement.scanSize))        == None
-assert(print("Measurement frequency size :", measurement.freqSize))        == None
-
-# for i in range(len(measurement.axes)):
-#   assert(print(measurement.axes[i], ":"))  == None
-#   assert(print(measurement.axesValues[i])) == None
-
-# assert(type(measurement.data) == list)
-
-# assert(print(measurement.axesPositionsInitial)) == None
-# assert(print(measurement.axesPositionsEnd))     == None
-
-# assert(measurement.exportForNSI(pathlib.Path.joinpath(pathlib.Path(__file__).parent.resolve(), "data"))) == None
-assert(measurement.importToNSI()) == None
+  assert measurement.start is not None
+  assert measurement.finish is not None
+  assert measurement.duration == 1441.0
+  assert len(measurement.axes) == 4
+  assert hasattr(measurement, "freqSize")
 
 
 
