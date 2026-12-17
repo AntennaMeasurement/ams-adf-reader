@@ -17,4 +17,12 @@ def test_measurement_loads_included_adf():
   assert hasattr(measurement, "freqSize")
 
 
+def test_measurement_export_data():
+  measurement_file = pathlib.Path(__file__).parent / "NFScan.adf"
+  measurement = Measurement(measurement_file)
+
+  data = measurement.hdf['Radiation Pattern']['Radiation Pattern'][:]
+  assert data is not None
+  measurement.exportData()
+
 

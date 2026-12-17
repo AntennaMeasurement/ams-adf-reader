@@ -116,6 +116,11 @@ class Measurement:
   def exportData(self, **kwargs):
     r""" Exports measurement data for NSI2000 import
 
+      Data will be exported to the measurement file's parent folder under the "Data" subfolder.
+      Data files is created per frequency slice of the measurement.
+      Data will be exported in a format compatible with NSI2000 import.
+      Data will be exported as a .prm file containing measurement parameters and axis information.
+
       Parameters
       ----------
       path    : str
