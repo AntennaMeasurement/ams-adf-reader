@@ -35,6 +35,7 @@ class Measurement:
       if pathlib.Path(filename).suffix == ".adf":
         self.filename = filename
         self.folder   = pathlib.Path(filename).parent.resolve()
+        self.basename = pathlib.Path(filename).stem
         self.hdf      = h5py.File(filename, 'r')
 
         try:
@@ -109,7 +110,7 @@ class Measurement:
     else:
       raise FileNotFoundError
 
-  def _exportForNSI(self, **kwargs):
+  def exportData(self, **kwargs):
     r""" Exports measurement data for NSI2000 import
 
       Parameters
@@ -160,11 +161,11 @@ class Measurement:
           file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[2][0], self.axesValues[2][-1], (self.axesValues[2][1]-self.axesValues[2][0]), self.scanSize))
         file.writelines("%.6f, "%(self.axesValues[3][i]/1E9) for i in range(len(self.axesValues[3])-1))
         file.write("%.6f\n"%(self.axesValues[3][-1]/1E9))
-        file.writelines("NF_%.0f.txt\n"%(self.axesValues[3][i]/1E3) for i in range(len(self.axesValues[3])-1))
-        file.write("NF_%.0f.txt"%(self.axesValues[3][-1]/1E3))
+        file.writelines("%s_%.0f.txt\n"%(self.basename, self.axesValues[3][i]/1E3) for i in range(len(self.axesValues[3])-1))
+        file.write("%s_%.0f.txt"%(self.basename, self.axesValues[3][-1]/1E3))
         
       for i in range(len(self.axesValues[3])):
-        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[3][i]/1E3)), '+w', encoding='utf-8') as file:
+        with open(os.path.join(expoPath, "%s_%.0f.txt"%(self.basename, self.axesValues[3][i]/1E3)), '+w', encoding='utf-8') as file:
           file.write("# pol\t\tstep\t\tscan\t\treal\t\timag\n")
           for k in range(len(self.axesValues[0])):
             if self.type == MeasurementType.PLANAR_XSCAN:
@@ -203,11 +204,11 @@ class Measurement:
           file.write("%.6f, "%(self.axesValues[3][i]/1E9))
         file.write("%.6f\n"%(self.axesValues[3][-1]/1E9))
         for i in range(len(self.axesValues[3])-1):
-          file.write("NF_%.0f.txt\n"%(self.axesValues[3][i]/1E3))
-        file.write("NF_%.0f.txt"%(self.axesValues[3][-1]/1E3))
+          file.write("%s_%.0f.txt\n"%(self.basename, self.axesValues[3][i]/1E3))
+        file.write("%s_%.0f.txt"%(self.basename, self.axesValues[3][-1]/1E3))
         
       for i in range(len(self.axesValues[3])):
-        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[3][i]/1E3)), '+w', encoding='utf-8') as file:
+        with open(os.path.join(expoPath, "%s_%.0f.txt"%(self.basename, self.axesValues[3][i]/1E3)), '+w', encoding='utf-8') as file:
           file.write("# pol\t\tstep\t\tscan\t\treal\t\timag\n")
           for k in range(len(self.axesValues[0])):
             if self.type == MeasurementType.CYLINDIRICAL_AZIMUTHSCAN:
@@ -242,12 +243,12 @@ class Measurement:
           file.write("%.6f, "%(self.axesValues[2][i]/1E9))
         file.write("%.6f\n"%(self.axesValues[2][-1]/1E9))
         for i in range(len(self.axesValues[2])-1):
-          file.write("NF_%.0f.txt\n"%(self.axesValues[2][i]/1E3))
-        file.write("NF_%.0f.txt"%(self.axesValues[2][-1]/1E3))
+          file.write("%s_%.0f.txt\n"%(self.basename, self.axesValues[2][i]/1E3))
+        file.write("%s_%.0f.txt"%(self.basename, self.axesValues[2][-1]/1E3))
         
       # Create data files
       for i in range(len(self.axesValues[2])):
-        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[2][i]/1E3)), '+w', encoding='utf-8') as file:
+        with open(os.path.join(expoPath, "%s_%.0f.txt"%(self.basename, self.axesValues[2][i]/1E3)), '+w', encoding='utf-8') as file:
           file.write("# pol\t\tscan\t\treal\t\timag\n")
           for k in range(len(self.axesValues[0])):
             for l in range(len(self.axesValues[1])):
@@ -273,7 +274,7 @@ class Measurement:
         
       # Create data files
       for i in range(len(self.axesValues[1])):
-        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[1][i]/1E3)), '+w', encoding='utf-8') as file:
+        with open(os.path.join(expoPath, "%s_%.0f.txt"%(self.basename, self.axesValues[1][i]/1E3)), '+w', encoding='utf-8') as file:
           file.write("# pol\t\tscan\t\treal\t\timag\n")
           for k in range(len(self.axesValues[0])):
             file.write("%.3f\t\t%+.16f\t\t%+.16f\n"%(self.axesValues[0][k], self.data[k][i][0], self.data[k][i][1]))
@@ -302,12 +303,12 @@ class Measurement:
           file.write("%.6f, "%(self.axesValues[2][i]/1E9))
         file.write("%.6f\n"%(self.axesValues[2][-1]/1E9))
         for i in range(len(self.axesValues[2])-1):
-          file.write("NF_%.0f.txt\n"%(self.axesValues[2][i]/1E3))
-        file.write("NF_%.0f.txt"%(self.axesValues[2][-1]/1E3))
+          file.write("%s_%.0f.txt\n"%(self.basename,self.axesValues[2][i]/1E3))
+        file.write("%s_N%.0f.txt"%(self.basename, self.axesValues[2][-1]/1E3))
         
       # Create data files
       for i in range(len(self.axesValues[2])):
-        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[2][i]/1E3)), '+w', encoding='utf-8') as file:
+        with open(os.path.join(expoPath, "%s_%.0f.txt"%(self.basename, self.axesValues[2][i]/1E3)), '+w', encoding='utf-8') as file:
           file.write("# scan\t\treal\t\timag\n")
           for k in range(len(self.axesValues[0])):
             for l in range(len(self.axesValues[1])):
@@ -342,11 +343,11 @@ class Measurement:
           file.write("%.6f, "%(self.axesValues[3][i]/1E9))
         file.write("%.6f\n"%(self.axesValues[3][-1]/1E9))
         for i in range(len(self.axesValues[3])-1):
-          file.write("NF_%.0f.txt\n"%(self.axesValues[3][i]/1E3))
-        file.write("NF_%.0f.txt"%(self.axesValues[3][-1]/1E3))
+          file.write("%s_%.0f.txt\n"%(self.basename, self.axesValues[3][i]/1E3))
+        file.write("%s_%.0f.txt"%(self.basename, self.axesValues[3][-1]/1E3))
         
       for i in range(len(self.axesValues[3])):
-        with open(os.path.join(expoPath, "NF_%.0f.txt"%(self.axesValues[3][i]/1E3)), '+w', encoding='utf-8') as file:
+        with open(os.path.join(expoPath, "%s_%.0f.txt"%(self.basename, self.axesValues[3][i]/1E3)), '+w', encoding='utf-8') as file:
           file.write("# pol\t\tstep\t\tscan\t\treal\t\timag\n")
           for k in range(len(self.axesValues[0])):
             for l in range(len(self.axesValues[1])):
@@ -359,7 +360,7 @@ class Measurement:
   def importToNSI(self):
     r""" Import measurement to NSI2000
     """
-    self._exportForNSI()
+    self.exportData()
     
     if self.type in MeasurementType.PLANAR or self.type in MeasurementType.CYLINDIRICAL:
       with open("C:\\NSI2000\\Script\\ImportNFDataTemplateV2.bas", 'r') as file:
