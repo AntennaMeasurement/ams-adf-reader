@@ -39,13 +39,13 @@ class Measurement:
         self.hdf      = h5py.File(filename, 'r')
 
         try:
-          self.axesPositionsInitial = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Init'].attrs['Positions']
-          self.axesPositionsEnd     = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Measurement'].attrs['Positions']
-          self.duration             = (self.finish - self.start).total_seconds()
+          self.start    = self.hdf['Radiation Pattern']['ATTRIBUTES']['History'].attrs['Measurement Start'].strip()
+          self.finish   = self.hdf['Radiation Pattern']['ATTRIBUTES']['History'].attrs['Measurement Finished'].strip()
+          self.duration = (self.finish - self.start).total_seconds()
         except KeyError:
-          self.axesPositionsInitial = None
-          self.axesPositionsEnd     = None
-          self.duration             = None
+          self.start    = None
+          self.finish   = None
+          self.duration = None
 
         self.axes = tuple(self.hdf['Radiation Pattern']['Radiation Pattern'].attrs['DIMENSION_LABELS'])
         self.axesValues = ()
@@ -61,6 +61,7 @@ class Measurement:
           self.type = MeasurementType.PLANAR_XSCAN
           self.stepSize = self.hdf['Radiation Pattern']['y'].attrs["Size"]
           self.scanSize = self.hdf['Radiation Pattern']['x'].attrs["Size"]
+          self.freqSize = self.hdf['Radiation Pattern']['Frequency'].attrs["Size"]
         elif self.axes[0] == "Pol" and self.axes[1] == "z" and self.axes[2] == "y" and self.axes[3] == "Frequency":
           self.type = MeasurementType.PLANAR_YSCAN_FAKESTEP
           self.stepSize = self.hdf['Radiation Pattern']['z'].attrs["Size"]
@@ -132,7 +133,7 @@ class Measurement:
       SNF: spherical nearfield
       AUT: antenna under test
     """
-    expoPath = "%s"%(pathlib.Path.joinpath(pathlib.Path(self.filename).parent.resolve(), "NFScan"))
+    expoPath = "%s"%(pathlib.Path.joinpath(pathlib.Path(self.filename).parent.resolve(), "Data"))
     pathlib.Path(expoPath).mkdir(parents=True, exist_ok=True)
     
     if self.type in MeasurementType.PLANAR:    
@@ -150,7 +151,7 @@ class Measurement:
       if type(autHeight) != float:
         raise TypeError("%s must be float"%autHeight)
       
-      with open(os.path.join(self.folder, "NFScan.prm"), '+w', encoding='utf-8') as file:
+      with open(os.path.join(self.folder, "%s.prm"%self.basename), '+w', encoding='utf-8') as file:
         file.write("PNF\n")
         file.write("%.3f, %.3f, %.3f, %.3f\n"%(probeDist, mre, autWidth, autHeight))
         if self.type == MeasurementType.PLANAR_XSCAN:
@@ -191,7 +192,7 @@ class Measurement:
       if type(autHeight) != float:
         raise TypeError("%s must be float"%autHeight)
       
-      with open(os.path.join(self.folder, "NFScan.prm"), '+w', encoding='utf-8') as file:
+      with open(os.path.join(self.folder, "%s.prm"%self.basename), '+w', encoding='utf-8') as file:
         file.write("CNF\n")
         file.write("%.3f, %.3f, %.3f, %.3f\n"%(probeDist, mre, autWidth, autHeight))
         if self.type == MeasurementType.CYLINDIRICAL_AZIMUTHSCAN:
@@ -235,7 +236,7 @@ class Measurement:
       if type(autHeight) != float:
         raise TypeError("%s must be float"%autHeight)
       
-      with open(os.path.join(self.folder, "NFScan.prm"), '+w', encoding='utf-8') as file:
+      with open(os.path.join(self.folder, "%s.prm"%self.basename), '+w', encoding='utf-8') as file:
         file.write("CUT_Azimuth\n")
         file.write("%.3f, %.3f, %.3f, %.3f\n"%(probeDist, mre, autWidth, autHeight))
         file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[1][0], self.axesValues[1][-1], (self.axesValues[1][1]-self.axesValues[1][0]), self.scanSize))
@@ -295,7 +296,7 @@ class Measurement:
       if type(autHeight) != float:
         raise TypeError("%s must be float"%autHeight)
       
-      with open(os.path.join(self.folder, "NFScan.prm"), '+w', encoding='utf-8') as file:
+      with open(os.path.join(self.folder, "%s.prm"%self.basename), '+w', encoding='utf-8') as file:
         file.write("CUT_y\n")
         file.write("%.3f, %.3f, %.3f, %.3f\n"%(probeDist, mre, autWidth, autHeight))
         file.write("%+.3f, %+.3f, %.3f, %d\n"%(self.axesValues[1][0], self.axesValues[1][-1], (self.axesValues[1][1]-self.axesValues[1][0]), self.scanSize))
@@ -330,7 +331,7 @@ class Measurement:
       if type(autHeight) != float:
         raise TypeError("%s must be float"%autHeight)
       
-      with open(os.path.join(self.folder, "NFScan.prm"), '+w', encoding='utf-8') as file:
+      with open(os.path.join(self.folder, "%s.prm"%self.basename), '+w', encoding='utf-8') as file:
         file.write("CNF\n")
         file.write("%.3f, %.3f, %.3f, %.3f\n"%(probeDist, mre, autWidth, autHeight))
         if self.type == MeasurementType.CYLINDIRICAL_AZIMUTHSCAN:
@@ -365,9 +366,9 @@ class Measurement:
     if self.type in MeasurementType.PLANAR or self.type in MeasurementType.CYLINDIRICAL:
       with open("C:\\NSI2000\\Script\\ImportNFDataTemplateV2.bas", 'r') as file:
         fileText = file.read()
-        fileText = fileText.replace("<sParamFileName>", str(os.path.join(self.folder, "NFScan.prm")))
+        fileText = fileText.replace("<sParamFileName>", str(os.path.join(self.folder, "%s.prm"%self.basename)))
 
-      scriptFile = os.path.join(self.folder, str(os.path.join(self.folder, "NFScan.bas")))
+      scriptFile = os.path.join(self.folder, str(os.path.join(self.folder, "%s.bas"%self.basename)))
       with open(scriptFile, 'w') as file:
         file.write(fileText)
       shutil.copy(scriptFile, "C:\\NSI2000\\Script\\ImportNFDataCurrent.bas",)
