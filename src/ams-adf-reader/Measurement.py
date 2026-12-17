@@ -37,13 +37,14 @@ class Measurement:
         self.folder   = pathlib.Path(filename).parent.resolve()
         self.hdf      = h5py.File(filename, 'r')
 
-        # datetimestr = self.hdf['Radiation Pattern']['ATTRIBUTES']['History'].attrs['Measurement Start'].strip()
-        # self.start  = datetime.datetime.strptime(datetimestr, "%a %b %d %H:%M:%S %Y").replace(tzinfo=datetime.timezone.utc)
-
-        # datetimestr = self.hdf['Radiation Pattern']['ATTRIBUTES']['History'].attrs['Measurement Finished'].strip()
-        # self.finish = datetime.datetime.strptime(datetimestr, "%a %b %d %H:%M:%S %Y").replace(tzinfo=datetime.timezone.utc)
-
-        # self.duration = (self.finish - self.start).total_seconds()
+        try:
+          self.axesPositionsInitial = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Init'].attrs['Positions']
+          self.axesPositionsEnd     = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Measurement'].attrs['Positions']
+          self.duration             = (self.finish - self.start).total_seconds()
+        except KeyError:
+          self.axesPositionsInitial = None
+          self.axesPositionsEnd     = None
+          self.duration             = None
 
         self.axes = tuple(self.hdf['Radiation Pattern']['Radiation Pattern'].attrs['DIMENSION_LABELS'])
         self.axesValues = ()
@@ -96,8 +97,12 @@ class Measurement:
         
         self.data = self.hdf['Radiation Pattern']['Radiation Pattern'][:].tolist()
 
-        # self.axesPositionsInitial = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Init'].attrs['Positions']
-        # self.axesPositionsEnd     = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Measurement'].attrs['Positions']
+        try:
+          self.axesPositionsInitial = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Init'].attrs['Positions']
+          self.axesPositionsEnd     = self.hdf['Radiation Pattern']['ATTRIBUTES']['Status after Measurement'].attrs['Positions']
+        except KeyError:
+          self.axesPositionsInitial = None
+          self.axesPositionsEnd     = None
 
       else:
         raise ValueError("Filename must be valid .adf type")
